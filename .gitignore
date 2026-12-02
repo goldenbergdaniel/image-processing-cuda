@@ -5,3 +5,5 @@
 *.cubin
 *.fatbin
 sync.sh
+.clangd
+rl_deconv
