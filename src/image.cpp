@@ -15,65 +15,75 @@ Image load_pgm(const std::string& path)
     int width = 0, height = 0, maxval = 0;
 
     // Parse and validate the text header.
-    if (!(file >> format >> width >> height >> maxval)) 
-    {
+    if (!(file >> format >> width >> height >> maxval)) {
         throw std::runtime_error("Failed to parse PGM header: " + path);
     }
 
-    if (format != "P5" || maxval != 255 || width <= 0 || height <= 0)
-    {
+    if (format != "P5" || maxval != 255 || width <= 0 || height <= 0) {
         throw std::runtime_error("Invalid PGM image metadata: " + path);
     }
 
     // Consume exactly the converter's header newline.
     // All subsequent bytes are pixel values, even if they look like whitespace.
     char separator;
-    if (!file.get(separator) || separator != '\n') 
-    {
+    if (!file.get(separator) || separator != '\n') {
         throw std::runtime_error("Expected newline after PGM header");
     }
 
-    // Promote before multiplication; each grayscale pixel occupies one byte.
-    Image image{
-        width,
-        height,
-        std::vector<uint8_t>(std::size_t(width) * height)
-    };
-    
+    std::vector<std::uint8_t> pixels_u(std::size_t(width) * height);
+
     file.read(
-        reinterpret_cast<char*>(image.pixels.data()),
-        static_cast<std::streamsize>(image.pixels.size())
+        reinterpret_cast<char*>(pixels_u.data()),
+        static_cast<std::streamsize>(pixels_u.size())
     );
 
-    // Read the binary pixels into host memory.
     if (file.fail()) {
         throw std::runtime_error("Incomplete pixel data: " + path);
     }
-    return image;
+    
+    std::vector<float> pixels_f;
+    pixels_f.reserve(std::size_t(width) * height);
+
+    float maxval_f = static_cast<float>(maxval);
+
+    // Normalize to [0, 1] range
+    for (std::uint8_t pixel : pixels_u) {
+        pixels_f.push_back(
+            static_cast<float>(pixel) / (maxval_f + 1e-5f)
+        );
+    }
+    
+    return Image{width, height, maxval_f, std::move(pixels_f)};
 }
 
 void save_pgm(
     const std::string& path,
     int width, int height,
-    const std::vector<uint8_t>& pixels
+    const std::vector<float>& pixels,
+    const float maxval
 ) {
-    if (width <= 0 || height <= 0 || pixels.size() != std::size_t(width) * height) 
-    {
+    if (width <= 0 || height <= 0 || pixels.size() != std::size_t(width) * height) {
         throw std::runtime_error("Invalid output dimensions or buffer");
     }
 
     std::ofstream file(path, std::ios::binary);
 
+    std::vector<std::uint8_t> out_pixels;
+    out_pixels.reserve(std::size_t(width) * height);
+
+    for (float pixel : pixels) {
+        out_pixels.push_back(static_cast<uint8_t>(pixel * maxval));
+    }
+
     // Write the text header followed immediately by the binary pixels.
-    file << "P5\n" << width << ' ' << height << "\n255\n";
+    file << "P5\n" << width << ' ' << height << '\n' << maxval << '\n';
     file.write(
-        reinterpret_cast<const char*>(pixels.data()),
-        static_cast<std::streamsize>(pixels.size())
+        reinterpret_cast<const char*>(out_pixels.data()),
+        static_cast<std::streamsize>(out_pixels.size())
     );
 
     file.close();
-    if (!file) 
-    {
+    if (!file) {
         throw std::runtime_error("Cannot write image: " + path);
     }
 }
