@@ -1,38 +1,13 @@
 #include <algorithm>
 #include <cmath>
+#include <cstring>
 #include <filesystem>
-#include <stdexcept>
+#include <fstream>
 #include <stdio.h>
 #include <string>
 #include <vector>
 #include <string_view>
 #include "common.h"
-
-Kernel parse_psf(int argc, char** argv) 
-{
-    int type_arg_idx{2};
-    std::string_view type{argv[type_arg_idx]};
-
-    if (type == "gaussian_iso") {
-        if (argc < 5)
-            throw std::runtime_error("Expected 'gaussian_iso <size> <sigma>'");
-
-        int size = std::stoi(argv[type_arg_idx + 1]);
-        float sigma = std::stof(argv[type_arg_idx + 2]);
-
-        if (size <= 0 || size % 2 == 0 || sigma <= 0.0)
-            throw std::runtime_error("Kernel size or sigma is invalid.");
-
-        std::vector<float> psf(std::size_t(size) * size);
-        gaussian_iso(size, sigma, psf.data());
-
-        printf("[INFO] Parsed PSF kernel size %d, sigma %0.2f\n", size, sigma);
-
-        return Kernel{size, size, std::move(psf)};
-    }
-
-    throw std::runtime_error("Expected <psf_type> to be one of ['gaussian_iso']");
-}
 
 void richardson_lucy_deconv_cpu(
     const float* __restrict__ image,
@@ -41,7 +16,7 @@ void richardson_lucy_deconv_cpu(
     float* __restrict__ out,
     int width, int height, int k_width, int k_height,
     BoundaryMode mode = BoundaryMode::ZERO,
-    int iterations = 10
+    int iterations = 30
 )
 {
     const size_t n = static_cast<size_t>(width) * height;
@@ -78,21 +53,49 @@ void richardson_lucy_deconv_cpu(
     std::copy_n(est_curr, n, out);
 }
 
+Kernel parse_psf(const std::string& path)
+{
+    std::ifstream file(path);
+    if (!file) {
+        throw std::runtime_error("Failed to open PSF: " + path);
+    }
+
+    int kw = 0, kh = 0;
+    if (!(file >> kw >> kh) || kw <= 0 || kh <= 0 || kw % 2 == 0 || kh % 2 == 0) {
+        throw std::runtime_error("Invalid PSF dimensions: " + path);
+    }
+
+    std::vector<float> data(static_cast<std::size_t>(kw) * kh);
+    for (float& v : data) {
+        if (!(file >> v)) {
+            throw std::runtime_error("Unexpected EOF or bad float in: " + path);
+        }
+    }
+
+    return Kernel{kw, kh, std::move(data)};
+}
+
 int main(int argc, char** argv)
 {
     if (argc < 3) {
-        fprintf(stderr, "Usage: %s input.pgm <psf_type> <params...>\n", argv[0]);
+        fprintf(stderr, "Usage: %s input.pgm kernel.psf\n", argv[0]);
         return 1;
     }
 
-    std::string filename{argv[1]};
-    Kernel psf = parse_psf(argc, argv);
-
     Image image = load_pgm(argv[1]);
     int width = image.w, height = image.h;
-    std::size_t bytes = image.pixels.size() * sizeof(float);
+    std::string stem = std::filesystem::path{argv[1]}.stem().string();
 
-    printf("[INFO] Loaded image: %dpx%dp, %luB\n", width, height, bytes);
+    printf("[INFO] Loaded image: %dp x %dp\n", width, height);
+
+    Kernel psf = parse_psf(argv[2]);
+
+    printf("[INFO] Loaded PSF\n");
+
+    int num_iterations = 30;
+    if (argc > 3 && strcmp(argv[3], "--num-iters") == 0) {
+        num_iterations = std::stoi(argv[4]);
+    }
 
     std::vector<float> out(std::size_t(width) * height);
 
@@ -104,10 +107,11 @@ int main(int argc, char** argv)
         width,
         height,
         psf.kw,
-        psf.kh
+        psf.kh,
+        BoundaryMode::ZERO,
+        num_iterations
     );
 
-    std::string stem = std::filesystem::path{filename}.stem().string();
     auto out_path = std::filesystem::path("data") / (stem + "_deconvolved.pgm");
 
     save_pgm(out_path.string(), width, height, out, image.maxval);

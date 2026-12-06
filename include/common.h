@@ -31,8 +31,6 @@ void save_pgm(
     const float maxval
 );
 
-void gaussian_iso(int size, float sigma, float* out);
-
 void convolve_2d_cpu(
     const float* __restrict__ in,
     const float* __restrict__ psf,

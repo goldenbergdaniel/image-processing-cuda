@@ -35,6 +35,13 @@ def read_image(img_path: str) -> np.ndarray:
     return np.array(img, dtype=np.float32)
 
 
+def save_psf(path: Path, psf: np.ndarray) -> None:
+    if psf.ndim != 2:
+        raise ValueError(f"PSF must be 2D (got shape {psf.shape})")
+    kh, kw = psf.shape
+    np.savetxt(path, psf, fmt="%.9g", header=f"{kw} {kh}", comments="")
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(
         prog="gen_data.py",
@@ -66,10 +73,15 @@ def main() -> None:
 
     stem = PureWindowsPath(args.filename).stem
     out_path = out_dir / f"{stem}_blurred_iso_gaus.pgm"
+    psf_path = out_dir / f"{stem}_blurred_iso_gaus.psf"
 
-    print(f"[LOG] Saving to: {out_path}")
+    print(f"[LOG] Saving image to: {out_path}")
     out_img.save(out_path)
-    print("[LOG] Image saved successfully")
+
+    print(f"[LOG] Saving PSF to: {psf_path}")
+    save_psf(psf_path, psf)
+
+    print("[LOG] Image and PSF saved successfully")
 
 
 if __name__ == "__main__":
