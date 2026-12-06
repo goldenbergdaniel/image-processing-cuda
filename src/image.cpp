@@ -9,7 +9,33 @@
 #include <vector>
 #include "common.h"
 
-Image load_pgm(const std::string& path) 
+Array2D parse_array_2D(const std::string& path)
+{
+    std::ifstream file(path);
+    if (!file) {
+        throw std::runtime_error("Failed to open PSF: " + path);
+    }
+
+    int width = 0, height = 0;
+    if (!(file >> width >> height)) {
+        throw std::runtime_error("Failed to parse array file: " + path);
+    }
+
+    std::vector<double> data(static_cast<std::size_t>(width) * height);
+
+    double maxval = 0.0;
+
+    for (double& v : data) {
+        if (!(file >> v)) {
+            throw std::runtime_error("Unexpected EOF or bad double in: " + path);
+        }
+        maxval = std::max(v, maxval);
+    }
+    
+    return {width, height, maxval, std::move(data)};
+}
+
+Array2D load_pgm(const std::string& path) 
 {
     std::ifstream file(path, std::ios::binary);
     std::string format;
@@ -43,24 +69,23 @@ Image load_pgm(const std::string& path)
         throw std::runtime_error("Incomplete pixel data: " + path);
     }
     
-    std::vector<float> pixels_f;
+    std::vector<double> pixels_f;
     pixels_f.reserve(std::size_t(width) * height);
 
-    float maxval_f = static_cast<float>(maxval);
+    double maxval_f = static_cast<double>(maxval);
 
-    // Normalize to [0, 1] range
     for (std::uint8_t pixel : pixels_u) {
-        pixels_f.push_back(static_cast<float>(pixel) / maxval_f);
+        pixels_f.push_back(static_cast<double>(pixel));
     }
     
-    return Image{width, height, maxval_f, std::move(pixels_f)};
+    return Array2D{width, height, maxval_f, std::move(pixels_f)};
 }
 
 void save_pgm(
     const std::string& path,
     int width, int height,
-    const std::vector<float>& pixels,
-    const float maxval
+    const std::vector<double>& pixels,
+    const double maxval
 ) {
     if (width <= 0 || height <= 0 || pixels.size() != std::size_t(width) * height) {
         throw std::runtime_error("Invalid output dimensions or buffer");
@@ -73,9 +98,9 @@ void save_pgm(
 
     int maxval_i = static_cast<int>(maxval);
 
-    for (float pixel : pixels) {
-        float clamped = std::clamp(pixel, 0.0f, 1.0f);
-        out_pixels.push_back(static_cast<std::uint8_t>(std::lround(clamped * maxval)));
+    for (double pixel : pixels) {
+        double clamped = std::clamp(pixel, 0.0, maxval);
+        out_pixels.push_back(static_cast<std::uint8_t>(std::lround(clamped)));
     }
 
     // Write the text header followed immediately by the binary pixels.

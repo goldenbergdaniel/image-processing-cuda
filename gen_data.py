@@ -35,11 +35,23 @@ def read_image(img_path: str) -> np.ndarray:
     return np.array(img, dtype=np.float32)
 
 
-def save_psf(path: Path, psf: np.ndarray) -> None:
-    if psf.ndim != 2:
-        raise ValueError(f"PSF must be 2D (got shape {psf.shape})")
-    kh, kw = psf.shape
-    np.savetxt(path, psf, fmt="%.9g", header=f"{kw} {kh}", comments="")
+def solve(blurred: np.ndarray, psf: np.ndarray, iters: int = 30, mode: str = "fill"):
+    est = blurred.astype(np.float64).copy()
+    psf_flip = psf[::-1, ::-1]
+
+    for _ in range(iters):
+        reblurred = signal.convolve2d(est, psf, mode="same", boundary=mode, fillvalue=0)
+        ratio = blurred / (reblurred + 1e-12)
+        est *= signal.convolve2d(ratio, psf_flip, mode="same", boundary=mode, fillvalue=0)
+
+    return est
+
+
+def save_array(path: Path, arr: np.ndarray) -> None:
+    if arr.ndim != 2:
+        raise ValueError(f"arr must be 2D (got shape {arr.shape})")
+    h, w = arr.shape
+    np.savetxt(path, arr, fmt="%.17g", header=f"{w} {h}", comments="")
 
 
 def main() -> None:
@@ -52,6 +64,9 @@ def main() -> None:
     parser.add_argument("--kernel-size", type=int, default=15, help="Odd PSF kernel size")
     parser.add_argument("--sigma", type=float, default=2.0, help="Gaussian sigma")
     parser.add_argument("--add-noise", action="store_true", help="Add Poisson background noise")
+    parser.add_argument("--solve", action="store_true", help="Run the Richardson Lucy solver for comparison")
+    parser.add_argument("--iters", type=int, default=30, help="Number of iterations used when --solve is passed")
+    parser.add_argument("--boundary", type=str, default="symm", help="Boundary fill mode used when --solve is passed")
     parser.add_argument("--seed", type=int, default=42, help="RNG seed for reproducibility")
     args = parser.parse_args()
 
@@ -59,7 +74,7 @@ def main() -> None:
     psf = gaussian_blur_iso(args.kernel_size, args.sigma)
 
     print(f"[LOG] Convolving image {img.shape} with PSF {psf.shape}")
-    blurred = signal.convolve2d(img, psf, mode="same", boundary="symm")
+    blurred = signal.convolve2d(img, psf, mode="same", boundary=args.boundary)
 
     if args.add_noise:
         rng = np.random.default_rng(args.seed)
@@ -72,14 +87,22 @@ def main() -> None:
     out_dir.mkdir(parents=True, exist_ok=True)
 
     stem = PureWindowsPath(args.filename).stem
-    out_path = out_dir / f"{stem}_blurred_iso_gaus.pgm"
-    psf_path = out_dir / f"{stem}_blurred_iso_gaus.psf"
+    out_path = out_dir / f"{stem}_blurred.pgm"
+    psf_path = out_dir / f"{stem}_blurred.txt"
 
     print(f"[LOG] Saving image to: {out_path}")
     out_img.save(out_path)
 
     print(f"[LOG] Saving PSF to: {psf_path}")
-    save_psf(psf_path, psf)
+    save_array(psf_path, psf)
+
+    if args.solve:
+        out_path = out_dir / f"{stem}_deconvolved_ref.txt";
+        solved = solve(out_arr, psf, args.iters, args.boundary)
+
+        print(f"[LOG] Saving solved reference to: {out_path}")
+
+        save_array(out_path, solved)
 
     print("[LOG] Image and PSF saved successfully")
 

@@ -6,28 +6,41 @@
 $ python gen_data.py path/to/input.jpg -o <output_dir> --kernel-size <size> --sigma <sigma> --seed <seed>
 ```
 
-This will produce a blurred .pgm file and the psf used to create it as a text (.psf) file.
-Optionally, Poisson noise can be added using `--add-noise`.
+This produces:
+- `<stem>_blurred.pgm` — the blurred 8-bit grayscale image.
+- `<stem>_blurred.txt` — the PSF kernel saved as a 2D text array (`<width> <height>` header followed by full-precision values).
+
+### Optional Flags
+
+- `--add-noise` — add Poisson background noise (controlled by `--seed`, default `42`).
+- `--boundary <mode>` — SciPy `convolve2d` boundary mode used for blurring and solving (default: `symm`).
+- `--solve` — run a `float64` Richardson-Lucy reference solver and save the raw output to `<stem>_deconvolved_ref.txt` for unit testing.
+- `--iters <n>` — number of Richardson-Lucy iterations when `--solve` is passed (default: `30`).
+
+Example (generating test data + reference solution):
+```bash
+$ python gen_data.py data/nebula_01.jpg --kernel-size 9 --sigma 2 --solve --iters 100 --boundary symm
+```
 
 ### Environment Creation
 
-With conda: 
+With conda:
 
 ```bash
-$ conda create -n myenv python scipy pillow 
+$ conda create -n myenv python numpy scipy pillow
 ```
 
 Or, with pip:
 
 ```bash
 $ python -m venv /path/to/venv
-$ source /path/to/venv/bin/activate
-$ pip install scipy pillow
+$source /path/to/venv/bin/activate$ pip install numpy scipy pillow
 ```
 
 ## Usage
 
 ### Build
+
 ```bash
 $ make clean && make
 ```
@@ -35,12 +48,15 @@ $ make clean && make
 ### Run
 
 ```bash
-$ ./rl_deconv <input.pgm> <kernel.psf>
+$ ./rl_deconv <input.pgm> <kernel.txt> [--iters <n>] [--unit <ref.txt>]
 ```
+
+- `--iters <n>` — number of Richardson-Lucy iterations (default: `30`).
+- `--unit <ref.txt>` — verify the `double`-precision output against a reference `.txt` array using relative L2 error (`MAX_TOL = 1e-4`). Note: `--iters <n>` must precede `--unit <ref.txt>`.
+
+The deconvolved 8-bit image is written to `data/<stem>_deconvolved.pgm`.
 
 Example:
 ```bash
-$ ./rl_deconv data/nebula_01_blurred_iso_gaus.pgm data/nebula_01_blurred_iso_gaus.psf
+$ ./rl_deconv data/nebula_01_blurred.pgm data/nebula_01_blurred.txt --iters 100 --unit data/nebula_01_deconvolved_ref.txt
 ```
-
-Optionally, specify the number of iterations with `--num-iters`
