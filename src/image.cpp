@@ -1,3 +1,5 @@
+#include <algorithm>
+#include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <cstdio>
@@ -48,9 +50,7 @@ Image load_pgm(const std::string& path)
 
     // Normalize to [0, 1] range
     for (std::uint8_t pixel : pixels_u) {
-        pixels_f.push_back(
-            static_cast<float>(pixel) / (maxval_f + 1e-5f)
-        );
+        pixels_f.push_back(static_cast<float>(pixel) / maxval_f);
     }
     
     return Image{width, height, maxval_f, std::move(pixels_f)};
@@ -71,12 +71,15 @@ void save_pgm(
     std::vector<std::uint8_t> out_pixels;
     out_pixels.reserve(std::size_t(width) * height);
 
+    int maxval_i = static_cast<int>(maxval);
+
     for (float pixel : pixels) {
-        out_pixels.push_back(static_cast<uint8_t>(pixel * maxval));
+        float clamped = std::clamp(pixel, 0.0f, 1.0f);
+        out_pixels.push_back(static_cast<std::uint8_t>(std::lround(clamped * maxval)));
     }
 
     // Write the text header followed immediately by the binary pixels.
-    file << "P5\n" << width << ' ' << height << '\n' << maxval << '\n';
+    file << "P5\n" << width << ' ' << height << '\n' << maxval_i << '\n';
     file.write(
         reinterpret_cast<const char*>(out_pixels.data()),
         static_cast<std::streamsize>(out_pixels.size())

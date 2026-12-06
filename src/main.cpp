@@ -41,7 +41,7 @@ void richardson_lucy_deconv_cpu(
     float* __restrict__ out,
     int width, int height, int k_width, int k_height,
     BoundaryMode mode = BoundaryMode::ZERO,
-    int iterations = 15
+    int iterations = 10
 )
 {
     const size_t n = static_cast<size_t>(width) * height;
@@ -104,9 +104,7 @@ int main(int argc, char** argv)
         width,
         height,
         psf.kw,
-        psf.kh,
-        BoundaryMode::ZERO,
-        50
+        psf.kh
     );
 
     std::string stem = std::filesystem::path{filename}.stem().string();
