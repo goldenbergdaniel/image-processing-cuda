@@ -16,18 +16,11 @@
 #include <string>
 #include <vector>
 
-enum class Boundary {
-    ZERO,
-    REPLICATE,
-    REFLECT
-};
-
 void convolve_2d_cpu(
     const double* __restrict__ in,
     const double* __restrict__ psf,
     double* __restrict__ out,
-    int width, int height, int k_width, int k_height,
-    Boundary mode = Boundary::ZERO
+    int width, int height, int k_width, int k_height
 );
 
 template <typename T>

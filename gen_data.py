@@ -35,7 +35,7 @@ def read_image(img_path: str) -> np.ndarray:
     return np.array(img, dtype=np.float32)
 
 
-def solve(blurred: np.ndarray, psf: np.ndarray, iters: int = 30, mode: str = "fill"):
+def solve(blurred: np.ndarray, psf: np.ndarray, iters: int = 30, mode: str = "symm"):
     est = blurred.astype(np.float64).copy()
     psf_flip = psf[::-1, ::-1]
 
@@ -66,7 +66,6 @@ def main() -> None:
     parser.add_argument("--add-noise", action="store_true", help="Add Poisson background noise")
     parser.add_argument("--solve", action="store_true", help="Run the Richardson Lucy solver for comparison")
     parser.add_argument("--iters", type=int, default=30, help="Number of iterations used when --solve is passed")
-    parser.add_argument("--boundary", type=str, default="symm", help="Boundary fill mode used when --solve is passed")
     parser.add_argument("--seed", type=int, default=42, help="RNG seed for reproducibility")
     args = parser.parse_args()
 
@@ -74,7 +73,7 @@ def main() -> None:
     psf = gaussian_blur_iso(args.kernel_size, args.sigma)
 
     print(f"[LOG] Convolving image {img.shape} with PSF {psf.shape}")
-    blurred = signal.convolve2d(img, psf, mode="same", boundary=args.boundary)
+    blurred = signal.convolve2d(img, psf, mode="same")
 
     if args.add_noise:
         rng = np.random.default_rng(args.seed)
@@ -98,7 +97,7 @@ def main() -> None:
 
     if args.solve:
         out_path = out_dir / f"{stem}_deconvolved_ref.txt";
-        solved = solve(out_arr, psf, args.iters, args.boundary)
+        solved = solve(out_arr, psf, args.iters)
 
         print(f"[LOG] Saving solved reference to: {out_path}")
 

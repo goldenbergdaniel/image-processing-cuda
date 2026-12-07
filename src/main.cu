@@ -14,8 +14,7 @@ void richardson_lucy_deconv_cpu(
     const double* __restrict__ psf,
     const double* __restrict__ psf_flipped,
     double* __restrict__ out,
-    int width, int height, int k_width, int k_height, int iters,
-    Boundary boundary = Boundary::REFLECT
+    int width, int height, int k_width, int k_height, int iters
 )
 {
     const size_t n = static_cast<size_t>(width) * height;
@@ -31,7 +30,7 @@ void richardson_lucy_deconv_cpu(
     for (int iter = 0; iter < iters; ++iter) {
         // Step 1: reblurred = est_curr * psf
         convolve_2d_cpu(est_curr, psf, scratch_a.data(), width, height, 
-                        k_width, k_height, boundary);
+                        k_width, k_height);
 
         // Step 2: ratio = observed / (reblurred + eps)  
         for (size_t i = 0; i < n; ++i) {
@@ -40,7 +39,7 @@ void richardson_lucy_deconv_cpu(
 
         // Step 3: correction = ratio * psf_flipped
         convolve_2d_cpu(scratch_a.data(), psf_flipped, scratch_b.data(),
-                        width, height, k_width, k_height, boundary);
+                        width, height, k_width, k_height);
 
         // Step 4: est_next = est_curr * correction
         for (size_t i = 0; i < n; ++i) {
@@ -84,8 +83,7 @@ static inline bool run_unit_test(
     double relerr = verify_rl<double>(out, unit_ref.pixels.data(), width * height);
 
     const char* result = relerr < MAX_TOL ? "PASSED" : "FAILED";
-
-    printf("[DEBUG]: VERIFY %s | diff: %f, tol: %f\n", result, relerr, MAX_TOL);
+    printf("[DEBUG] VERIFY %s | diff: %f, tol: %f\n", result, relerr, MAX_TOL);
 
     return relerr < MAX_TOL;
 }
@@ -112,7 +110,10 @@ void run_kernels(const Array2D& in, const Array2D& psf, const double* ref, int i
 
     CUDA_CHECK(cudaMemcpy(got.data(), out_d, img_bytes, cudaMemcpyDeviceToHost));
 
-    verify_rl(got.data(), ref, in.pixels.size());
+    double relerr = verify_rl(got.data(), ref, in.pixels.size());
+
+    const char* result = relerr < MAX_TOL ? "PASSED" : "FAILED";
+    printf("[DEBUG] VERIFY %s | diff: %f, tol: %f\n", result, relerr, MAX_TOL);
 
     CUDA_CHECK(cudaFree(in_d)); 
     CUDA_CHECK(cudaFree(out_d)); 

@@ -13,7 +13,6 @@ This produces:
 ### Optional Flags
 
 - `--add-noise` — add Poisson background noise (controlled by `--seed`, default `42`).
-- `--boundary <mode>` — SciPy `convolve2d` boundary mode used for blurring and solving (default: `symm`).
 - `--solve` — run a `float64` Richardson-Lucy reference solver and save the raw output to `<stem>_deconvolved_ref.txt` for unit testing.
 - `--iters <n>` — number of Richardson-Lucy iterations when `--solve` is passed (default: `30`).
 
