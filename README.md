@@ -18,7 +18,7 @@ This produces:
 
 Example (generating test data + reference solution):
 ```bash
-$ python gen_data.py data/nebula_01.jpg --kernel-size 9 --sigma 2 --solve --iters 100 --boundary symm
+$ python gen_data.py data/nebula_01.jpg --kernel-size 9 --sigma 2 --solve --iters 100
 ```
 
 ### Environment Creation
@@ -33,7 +33,7 @@ Or, with pip:
 
 ```bash
 $ python -m venv /path/to/venv
-$source /path/to/venv/bin/activate$ pip install numpy scipy pillow
+$ source /path/to/venv/bin/activate$ pip install numpy scipy pillow
 ```
 
 ## Usage

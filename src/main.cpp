@@ -9,12 +9,12 @@
 bool validate_psf(Array2D& psf, int width, int height)
 {
     if (psf.w > width || psf.h > height) {
-        printf("[ERROR]: PSF must be smaller than source image.\n");
+        printf("[ERROR] PSF must be smaller than source image.\n");
         return false;
     }
 
     if (psf.w <= 0 || psf.h <= 0 || psf.w % 2 == 0 || psf.h % 2 == 0) {
-        printf("[ERROR]: Invalid PSF dimensions");
+        printf("[ERROR] Invalid PSF dimensions");
         return false;
     }
 
@@ -37,7 +37,7 @@ bool run_unit_test(
     double relerr = verify_rl<double>(out, unit_ref.pixels.data(), width * height);
 
     const char* result = relerr < MAX_TOL ? "PASSED" : "FAILED";
-    printf("[DEBUG] VERIFY %s | diff: %f, tol: %f\n", result, relerr, MAX_TOL);
+    printf("[DEBUG] VERIFY UNIT %s | diff: %f, tol: %f\n", result, relerr, MAX_TOL);
 
     return relerr < MAX_TOL;
 }
