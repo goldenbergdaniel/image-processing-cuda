@@ -1,12 +1,20 @@
 #ifndef CUDA_IMG_PROC_IMAGE_H
 #define CUDA_IMG_PROC_IMAGE_H
 
-#include <cstdint>
-#include <string>
-#include <vector>
-
 #define MAX_TOL 1e-4
 #define EPS 1e-12
+#define BENCHMARK_RUNS 10
+
+#define CUDA_CHECK(call) do {                              \
+    cudaError_t e = (call);                                \
+    if (e != cudaSuccess) {                                \
+        printf("CUDA error: %s\n", cudaGetErrorString(e)); \
+        exit(1);                                           \
+    }                                                      \
+} while (0)                                                \
+
+#include <string>
+#include <vector>
 
 enum class Boundary {
     ZERO,
@@ -24,8 +32,6 @@ void convolve_2d_cpu(
 
 template <typename T>
 double verify_rl(const T* got, const double* ref, std::size_t size);
-
-bool run_unit_test(const std::string& ref_path, const double* out, int width, int height);
 
 struct Array2D {
     int w, h;
