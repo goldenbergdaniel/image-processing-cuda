@@ -7,6 +7,34 @@
 #include <vector>
 #include <string_view>
 #include "common.h"
+#include "kernels.cuh"
+
+static inline void convolve_2d_cpu(
+    const double* __restrict__ in,
+    const double* __restrict__ psf,
+    double* __restrict__ out,
+    int width, int height, int k_width, int k_height
+) {
+    const int pad_top = k_height / 2;
+    const int pad_left = k_width / 2;
+
+    for (int y = 0; y < height; ++y) {
+        for (int x = 0; x < width; ++x) {
+            double sum = 0.0f;
+            for (int ky{0}; ky < k_height; ++ky) {
+                int in_y = remap_reflect(y + ky - pad_top, height);
+                int f_ky = k_height - ky - 1;
+                for (int kx{0}; kx < k_width; ++kx)
+                {
+                    int in_x = remap_reflect(x + kx - pad_left, width);
+                    int f_kx = k_width - kx - 1;
+                    sum += in[in_y * width + in_x] * psf[f_ky * k_width + f_kx];
+                }
+            }
+            out[y * width + x] = sum;
+        }
+    }
+}
 
 // Keep CPU ref double precision
 void richardson_lucy_deconv_cpu(
@@ -88,38 +116,6 @@ static inline bool run_unit_test(
     return relerr < MAX_TOL;
 }
 
-void run_kernels(const Array2D& in, const Array2D& psf, const double* ref, int iters)
-{
-    size_t img_bytes = in.pixels.size() * sizeof(float);
-    size_t psf_bytes = psf.pixels.size() * sizeof(float);
-
-    float *in_d, *out_d, *psf_d;
-
-    std::vector<float> got(img_bytes);
-
-    CUDA_CHECK(cudaMalloc(&in_d, img_bytes));
-    CUDA_CHECK(cudaMalloc(&out_d, img_bytes));
-    CUDA_CHECK(cudaMalloc(&psf_d, psf_bytes));
-
-    CUDA_CHECK(cudaMemcpy(in_d, in.pixels.data(), img_bytes, cudaMemcpyHostToDevice));
-    CUDA_CHECK(cudaMemcpy(psf_d, psf.pixels.data(), psf_bytes, cudaMemcpyHostToDevice));
-    
-    //... call kernels
-    
-    CUDA_CHECK(cudaDeviceSynchronize());
-
-    CUDA_CHECK(cudaMemcpy(got.data(), out_d, img_bytes, cudaMemcpyDeviceToHost));
-
-    double relerr = verify_rl(got.data(), ref, in.pixels.size());
-
-    const char* result = relerr < MAX_TOL ? "PASSED" : "FAILED";
-    printf("[DEBUG] VERIFY %s | diff: %f, tol: %f\n", result, relerr, MAX_TOL);
-
-    CUDA_CHECK(cudaFree(in_d)); 
-    CUDA_CHECK(cudaFree(out_d)); 
-    CUDA_CHECK(cudaFree(psf_d)); 
-}
-
 int main(int argc, char** argv)
 {
     if (argc < 3) {
@@ -139,7 +135,7 @@ int main(int argc, char** argv)
         iters = std::stoi(argv[4]);
     }
 
-    std::vector<double> out(std::size_t(width) * height);
+    std::vector<double> ref(std::size_t(width) * height);
 
     printf("[INFO] Parameters:\n\tImage Size: (%d, %d), PSF size: (%d, %d), Iters: %d\n", 
            width, height, psf.w, psf.h, iters);
@@ -148,7 +144,7 @@ int main(int argc, char** argv)
         image.pixels.data(), 
         psf.pixels.data(), 
         psf.pixels.data(), // TODO: Add explicit flip fn
-        out.data(), 
+        ref.data(), 
         width,
         height,
         psf.w,
@@ -157,13 +153,17 @@ int main(int argc, char** argv)
     );
 
     if (argc > 5 && strcmp(argv[5], "--unit") == 0)
-        if (!run_unit_test(argv[6], out.data(), width, height)) return 1;
+        if (!run_unit_test(argv[6], ref.data(), width, height)) return 1;
 
-    auto out_path = std::filesystem::path("data") / (stem + "_deconvolved.pgm");
+    run_baseline(image, psf, ref.data(), iters);
 
-    save_pgm(out_path.string(), width, height, out, image.maxval);
+    // NOTE: Still saves CPU image
 
-    printf("[INFO] Output saved at: %s\n", out_path.string().c_str());
+    // auto out_path = std::filesystem::path("data") / (stem + "_deconvolved.pgm");
+    //
+    // save_pgm(out_path.string(), width, height, ref, image.maxval);
+    //
+    // printf("[INFO] Output saved at: %s\n", out_path.string().c_str());
 
     return 0;
 }

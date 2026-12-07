@@ -1,27 +1,12 @@
 #ifndef CUDA_IMG_PROC_IMAGE_H
 #define CUDA_IMG_PROC_IMAGE_H
 
-#define MAX_TOL 1e-4
-#define EPS 1e-12
+#define MAX_TOL 1e-5f
+#define EPS 1e-12f
 #define BENCHMARK_RUNS 10
-
-#define CUDA_CHECK(call) do {                              \
-    cudaError_t e = (call);                                \
-    if (e != cudaSuccess) {                                \
-        printf("CUDA error: %s\n", cudaGetErrorString(e)); \
-        exit(1);                                           \
-    }                                                      \
-} while (0)                                                \
 
 #include <string>
 #include <vector>
-
-void convolve_2d_cpu(
-    const double* __restrict__ in,
-    const double* __restrict__ psf,
-    double* __restrict__ out,
-    int width, int height, int k_width, int k_height
-);
 
 template <typename T>
 double verify_rl(const T* got, const double* ref, std::size_t size);
@@ -31,6 +16,8 @@ struct Array2D {
     double maxval;
     std::vector<double> pixels;
 };
+
+void run_baseline(const Array2D& in, const Array2D& psf, const double* ref, int iters);
 
 Array2D load_pgm(const std::string& path);
 
