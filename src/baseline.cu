@@ -1,6 +1,6 @@
 #include <cuda_runtime.h>
 #include "common.h"
-#include "kernels.cuh"
+#include "common.cuh"
 
 __device__ inline float convolve_pixel_2d(
     const float* __restrict__ in,
