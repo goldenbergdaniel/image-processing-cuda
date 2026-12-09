@@ -5,11 +5,12 @@ ARCH ?= sm_89
 
 # SRC_CU  = $(wildcard src/*.cu)
 # SRC_CPP = $(wildcard src/*.cpp)
+# HEADERS = $(wildcard include/*.h) $(wildcard src/*.cuh)
 
-# NOTE(dg): Switched to unity build because of linker errors
+# NOTE(dg): Include everything and build as one unit to avoid linker issues
 SRC_CU  = src/main.cu
 SRC_CPP = 
-HEADERS = $(wildcard include/*.h) $(wildcard src/*.cuh)
+HEADERS = 
 
 NVFLAGS = -O3 -std=c++17 -arch=$(ARCH) -lineinfo -Iinclude
 

@@ -5,8 +5,9 @@
 #include <string>
 #include <vector>
 
-// NOTE(dg): Switched to unity build because of linker errors
+// NOTE(dg): Include everything and build as one unit to avoid linker issues
 #include "common.h"
+#include "common.cuh"
 #include "ref.cpp"
 #include "verify.cpp"
 #include "image.cpp"
@@ -88,10 +89,10 @@ int main(int argc, char** argv)
     if (argc > 5 && strcmp(argv[5], "--unit") == 0)
         if (!run_unit_test(argv[6], ref.data(), width, height)) return 1;
 
-    printf("[INFO] Baseline:\n");
+    printf("[INFO] Baseline kernel:\n");
     run_baseline(image, psf, ref.data(), iters);
     
-    printf("[INFO] Optimized:\n");
+    printf("[INFO] Optimized kernel:\n");
     run_optimized(image, psf, ref.data(), iters);
 
     // NOTE: Still saves CPU image
