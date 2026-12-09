@@ -4,7 +4,14 @@
 #include <stdio.h>
 #include <string>
 #include <vector>
+
+// NOTE(dg): Switched to unity build because of linker errors
 #include "common.h"
+#include "ref.cpp"
+#include "verify.cpp"
+#include "image.cpp"
+#include "baseline.cu"
+#include "optimized.cu"
 
 bool validate_psf(Array2D& psf, int width, int height)
 {
@@ -81,7 +88,11 @@ int main(int argc, char** argv)
     if (argc > 5 && strcmp(argv[5], "--unit") == 0)
         if (!run_unit_test(argv[6], ref.data(), width, height)) return 1;
 
+    printf("[INFO] Baseline:\n");
     run_baseline(image, psf, ref.data(), iters);
+    
+    printf("[INFO] Optimized:\n");
+    run_optimized(image, psf, ref.data(), iters);
 
     // NOTE: Still saves CPU image
 

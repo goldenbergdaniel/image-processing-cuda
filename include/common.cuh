@@ -13,12 +13,12 @@
 
 
 #ifdef __CUDACC__
-  #define HD __host__ __device__
+  #define HW __host__ __device__
 #else
-  #define HD inline
+  #define HW inline
 #endif
 
-HD int remap_reflect(int n, int dim) {
+HW int remap_reflect(int n, int dim) {
     if (n < 0)    n = -n - 1;            // -1 -> 0, -2 -> 1, ...
     if (n >= dim) n = 2 * dim - 1 - n;   // N -> N - 1, N + 1 -> N - 2, ...
     return n;

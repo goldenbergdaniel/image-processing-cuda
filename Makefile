@@ -3,8 +3,12 @@
 NVCC ?= nvcc
 ARCH ?= sm_89
 
-SRC_CU  = $(wildcard src/*.cu)
-SRC_CPP = $(wildcard src/*.cpp)
+# SRC_CU  = $(wildcard src/*.cu)
+# SRC_CPP = $(wildcard src/*.cpp)
+
+# NOTE(dg): Switched to unity build because of linker errors
+SRC_CU  = src/main.cu
+SRC_CPP = 
 HEADERS = $(wildcard include/*.h) $(wildcard src/*.cuh)
 
 NVFLAGS = -O3 -std=c++17 -arch=$(ARCH) -lineinfo -Iinclude
@@ -16,4 +20,3 @@ clean:
 	rm -f rl_deconv
 
 .PHONY: clean
-

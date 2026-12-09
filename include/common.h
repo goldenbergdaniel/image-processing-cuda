@@ -18,6 +18,7 @@ struct Array2D {
 };
 
 void run_baseline(const Array2D& in, const Array2D& psf, const double* ref, int iters);
+void run_optimized(const Array2D& in, const Array2D& psf, const double* ref, int iters);
 
 void richardson_lucy_deconv_cpu(
     const double* __restrict__ image,

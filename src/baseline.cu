@@ -2,7 +2,7 @@
 #include "common.h"
 #include "common.cuh"
 
-__device__ inline float convolve_pixel_2d(
+__device__ float convolve_pixel_2d_base(
     const float* __restrict__ in,
     const float* __restrict__ psf,
     int x, int y, int width, int height, int k_width, int k_height
@@ -25,7 +25,7 @@ __device__ inline float convolve_pixel_2d(
     return sum;
 }
 
-__global__ void forward_conv_divide(
+__global__ void forward_conv_divide_base(
     const float* __restrict__ est,
     const float* __restrict__ obs,
     const float* __restrict__ psf,
@@ -36,12 +36,12 @@ __global__ void forward_conv_divide(
     int col = blockDim.x * blockIdx.x + threadIdx.x;
     if (row >= height || col >= width) return;
     
-    float sum = convolve_pixel_2d(est, psf, col, row, width, height, k_width, k_height);
+    float sum = convolve_pixel_2d_base(est, psf, col, row, width, height, k_width, k_height);
     int i = row * width + col;
     ratio[i] = obs[i] / (sum + EPS);
 }
 
-__global__ void correlate_mult(
+__global__ void correlate_mult_base(
     const float* __restrict__ ratio,
     const float* __restrict__ psf_flipped,
     float* __restrict__ est,
@@ -51,7 +51,7 @@ __global__ void correlate_mult(
     int col = blockDim.x * blockIdx.x + threadIdx.x;
     if (row >= height || col >= width) return;
     
-    float sum = convolve_pixel_2d(ratio, psf_flipped, col, row, width, height, k_width, k_height);
+    float sum = convolve_pixel_2d_base(ratio, psf_flipped, col, row, width, height, k_width, k_height);
     est[row * width + col] *= sum;
 }
 
@@ -90,10 +90,10 @@ void run_baseline(const Array2D& in, const Array2D& psf, const double* ref, int 
     CUDA_CHECK(cudaMemcpy(psf_d, psf_data_f.data(), psf_bytes, cudaMemcpyHostToDevice));
 
     for (int i = 0; i < iters; ++i) {
-        forward_conv_divide<<<numBlocks, numThreadsPerBlock>>>
+        forward_conv_divide_base<<<numBlocks, numThreadsPerBlock>>>
             (est_d, obs_d, psf_d, scratch_d, in.w, in.h, psf.w, psf.h);
         CUDA_CHECK(cudaGetLastError());
-        correlate_mult<<<numBlocks, numThreadsPerBlock>>>
+        correlate_mult_base<<<numBlocks, numThreadsPerBlock>>>
             (scratch_d, psf_d, est_d, in.w, in.h, psf.w, psf.h);
         CUDA_CHECK(cudaGetLastError());
     }
