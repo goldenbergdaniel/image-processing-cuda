@@ -138,7 +138,7 @@ void run_optimized(const Array2D& in, const Array2D& psf, const double* ref, int
 
     float *obs_d, *est_d, *scratch_d;
 
-    dim3 numThreadsPerBlock(32, 32); // TODO -- allow config
+    dim3 numThreadsPerBlock(32, 8); // TODO -- allow config
     dim3 numBlocks(
         (in.w + numThreadsPerBlock.x - 1) / numThreadsPerBlock.x,
         (in.h + numThreadsPerBlock.y - 1) / numThreadsPerBlock.y
