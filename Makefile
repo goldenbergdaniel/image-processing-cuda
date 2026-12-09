@@ -12,7 +12,7 @@ SRC_CU  = src/main.cu
 SRC_CPP = 
 HEADERS = 
 
-NVFLAGS = -O3 -std=c++17 -arch=$(ARCH) -lineinfo -Iinclude
+NVFLAGS = -O3 -std=c++17 -arch=$(ARCH) -rdc=true -lineinfo -Iinclude
 
 rl_deconv: $(SRC_CU) $(SRC_CPP) $(HEADERS)
 	$(NVCC) $(NVFLAGS) -o $@ $(SRC_CU) $(SRC_CPP)
