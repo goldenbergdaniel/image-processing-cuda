@@ -89,14 +89,21 @@ void run_baseline(const Array2D& in, const Array2D& psf, const double* ref, int 
     CUDA_CHECK(cudaMemcpy(est_d, in_data_f.data(), img_bytes, cudaMemcpyHostToDevice));
     CUDA_CHECK(cudaMemcpy(psf_d, psf_data_f.data(), psf_bytes, cudaMemcpyHostToDevice));
 
-    for (int i = 0; i < iters; ++i) {
-        forward_conv_divide_base<<<numBlocks, numThreadsPerBlock>>>
-            (est_d, obs_d, psf_d, scratch_d, in.w, in.h, psf.w, psf.h);
-        CUDA_CHECK(cudaGetLastError());
-        correlate_mult_base<<<numBlocks, numThreadsPerBlock>>>
-            (scratch_d, psf_d, est_d, in.w, in.h, psf.w, psf.h);
-        CUDA_CHECK(cudaGetLastError());
-    }
+     BenchResult bench = benchmark_gpu(
+      [&] {
+          CUDA_CHECK(cudaMemcpy(est_d, obs_d, img_bytes, cudaMemcpyDeviceToDevice));
+      },
+      [&] {   // time the RL iteration loop
+          for (int i = 0; i < iters; ++i) {
+              forward_conv_divide_base<<<numBlocks, numThreadsPerBlock>>>
+                  (est_d, obs_d, psf_d, scratch_d, in.w, in.h, psf.w, psf.h);
+              CUDA_CHECK(cudaGetLastError());
+              correlate_mult_base<<<numBlocks, numThreadsPerBlock>>>
+                  (scratch_d, psf_d, est_d, in.w, in.h, psf.w, psf.h);
+              CUDA_CHECK(cudaGetLastError());
+          }
+      });
+  print_bench_result(bench, iters);
 
     CUDA_CHECK(cudaDeviceSynchronize());
     CUDA_CHECK(cudaMemcpy(got.data(), est_d, img_bytes, cudaMemcpyDeviceToHost));

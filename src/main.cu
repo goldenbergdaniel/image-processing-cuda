@@ -4,15 +4,74 @@
 #include <stdio.h>
 #include <string>
 #include <vector>
+#include <chrono>
 
 // NOTE(dg): Include everything and build as one unit to avoid linker issues
 #include "common.h"
 #include "common.cuh"
+
+
+struct BenchResult {
+    float min_ms = 0.0f;
+    float avg_ms = 0.0f;
+    bool passed = false;
+};
+
+struct GpuTimer {
+    cudaEvent_t start, end;
+    GpuTimer() {CUDA_CHECK(cudaEventCreate(&start)); CUDA_CHECK(cudaEventCreate(&end));}
+    ~GpuTimer() {cudaEventDestroy(start); cudaEventDestroy(end);}
+    void start_timer() {CUDA_CHECK(cudaEventRecord(start));}
+    float stop_timer() {
+        CUDA_CHECK(cudaEventRecord(end));
+        CUDA_CHECK(cudaEventSynchronize(end));
+        float ms = 0.0f;
+        CUDA_CHECK(cudaEventElapsedTime(&ms, start, end));
+        return ms;
+    }
+};
+
+template <typename ResetFn, typename RunFn>
+BenchResult benchmark_gpu(ResetFn reset, RunFn run_iters) {
+    reset();
+    run_iters();
+    CUDA_CHECK(cudaDeviceSynchronize());
+
+    BenchResult result;
+    GpuTimer timer;
+    float total = 0.0f;
+    result.min_ms = 1e30f;
+    for (int r = 0; r < BENCHMARK_RUNS; ++r) {
+        reset();
+        timer.start_timer();
+        run_iters();
+        float ms = timer.stop_timer();
+        total += ms;
+        if (ms < result.min_ms) result.min_ms = ms;
+
+    }
+    result.avg_ms = total / BENCHMARK_RUNS;
+    return result;
+}
+
+void print_bench_result(BenchResult& res, int iters) {
+    printf("[DEBUG] BENCHMARK RESULT: %d iters, min: %f ms, avg: %f ms\n", iters, res.min_ms, res.avg_ms);
+}
+
 #include "ref.cpp"
 #include "verify.cpp"
 #include "image.cpp"
 #include "baseline.cu"
 #include "optimized.cu"
+
+
+
+
+
+
+
+
+
 
 bool validate_psf(Array2D& psf, int width, int height)
 {
@@ -90,6 +149,7 @@ int main(int argc, char** argv)
         if (!run_unit_test(argv[6], ref.data(), width, height)) return 1;
 
     printf("[INFO] Baseline kernel:\n");
+
     run_baseline(image, psf, ref.data(), iters);
     
     printf("[INFO] Optimized kernel:\n");
