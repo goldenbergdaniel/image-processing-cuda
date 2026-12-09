@@ -111,4 +111,3 @@ void run_baseline(const Array2D& in, const Array2D& psf, const double* ref, int 
     CUDA_CHECK(cudaFree(psf_d)); 
     CUDA_CHECK(cudaFree(scratch_d)); 
 }
-
