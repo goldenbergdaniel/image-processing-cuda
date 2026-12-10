@@ -1,6 +1,7 @@
 #include <cuda_runtime.h>
 #include <cstdio>
 #include <vector>
+#include <chrono>
 #include "common.h"
 #include "common.cuh"
 #include "benchmark.cuh"
@@ -110,7 +111,7 @@ __global__ void correlate_mult_opt(
     est[row * width + col] *= sum;
 }
 
-void run_optimized(const Array2D& in, const Array2D& psf, const double* ref, int iters)
+double run_optimized(const Array2D& in, const Array2D& psf, const double* ref, int iters, bool bench_kernel)
 {
     const size_t n = in.pixels.size();
     const size_t k = psf.pixels.size();
@@ -118,21 +119,23 @@ void run_optimized(const Array2D& in, const Array2D& psf, const double* ref, int
     if (in.w <= 0 || in.h <= 0 || psf.w <= 0 || psf.h <= 0)
     {
         printf("[ERROR] Image and PSF dimensions must be positive!\n");
-        return;
+        return -1;
     }
 
     if (k > MAX_PSF_ELEMS)
     {
         printf("[ERROR] PSF too large for constant memory!\n");
-        return;
+        return -1;
     }
 
     // remap_reflect() only supports a single reflection per side.
     if (psf.w / 2 > in.w || psf.h / 2 > in.h)
     {
         printf("[ERROR] PSF radius exceeds the image dimensions!\n");
-        return;
+        return -1;
     }
+
+    auto start = std::chrono::steady_clock::now();
 
     const size_t img_size = n * sizeof(float);
     const size_t psf_size = k * sizeof(float);
@@ -160,7 +163,7 @@ void run_optimized(const Array2D& in, const Array2D& psf, const double* ref, int
     {
         printf("[ERROR]: Tile needs %zu bytes of shared memory; limit is %d\n",
                shared_bytes, max_shared_bytes);
-        return;
+        return -1;
     }
 
     std::vector<float> got(n);
@@ -190,33 +193,48 @@ void run_optimized(const Array2D& in, const Array2D& psf, const double* ref, int
     std::vector<float> psf_flipped_f(psf_data_f.rbegin(), psf_data_f.rend());
     CUDA_CHECK(cudaMemcpyToSymbol(c_psf_flipped, psf_flipped_f.data(), psf_size));
 
-    BenchResult bench = benchmark_gpu(
-        [&] {   // reset: restore the starting estimate (not timed)
-            CUDA_CHECK(cudaMemcpy(est_d, obs_d, img_size, cudaMemcpyDeviceToDevice));
-        },
-        [&] {   // time the RL iteration loop
-            for (int i = 0; i < iters; ++i)
-            {
-                forward_conv_divide_opt<<<numBlocks, numThreadsPerBlock, shared_bytes>>>
-                    (est_d, obs_d, scratch_d, in.w, in.h, psf.w, psf.h);
-                CUDA_CHECK(cudaGetLastError());
+    auto compute = [&] {
+        for (int i = 0; i < iters; ++i)
+        {
+            forward_conv_divide_opt<<<numBlocks, numThreadsPerBlock, shared_bytes>>>
+                (est_d, obs_d, scratch_d, in.w, in.h, psf.w, psf.h);
+            CUDA_CHECK(cudaGetLastError());
 
-                correlate_mult_opt<<<numBlocks, numThreadsPerBlock, shared_bytes>>>
-                    (scratch_d, est_d, in.w, in.h, psf.w, psf.h);
-                CUDA_CHECK(cudaGetLastError());
-            }
-        });
-    print_bench_result(bench, iters);
+            correlate_mult_opt<<<numBlocks, numThreadsPerBlock, shared_bytes>>>
+                (scratch_d, est_d, in.w, in.h, psf.w, psf.h);
+            CUDA_CHECK(cudaGetLastError());
+        }
+    };
+
+    if (bench_kernel) {
+        BenchResult bench = benchmark_gpu(
+            [&] {   // reset: restore the starting estimate (not timed)
+                CUDA_CHECK(cudaMemcpy(est_d, obs_d, img_size, cudaMemcpyDeviceToDevice));
+            },
+            [&] {   // time the RL iteration loop
+                compute();
+            });
+        print_bench_result(bench, iters);
+    } else {
+        compute();
+    }
 
     CUDA_CHECK(cudaDeviceSynchronize());
     CUDA_CHECK(cudaMemcpy(got.data(), est_d, img_size, cudaMemcpyDeviceToHost));
+
+    CUDA_CHECK(cudaFree(obs_d));
+    CUDA_CHECK(cudaFree(est_d));
+    CUDA_CHECK(cudaFree(scratch_d));
+
+    auto end = std::chrono::steady_clock::now();
+
+    double elapsed_ms =
+        std::chrono::duration<double, std::milli>(end - start).count();
 
     double relerr = verify_rl(got.data(), ref, n);
 
     const char* result = relerr < MAX_TOL ? "PASSED" : "FAILED";
     printf("[DEBUG] VERIFY OPTIMIZED %s | diff: %e, tol: %e\n", result, relerr, MAX_TOL);
 
-    CUDA_CHECK(cudaFree(obs_d));
-    CUDA_CHECK(cudaFree(est_d));
-    CUDA_CHECK(cudaFree(scratch_d));
+    return elapsed_ms;
 }

@@ -1,4 +1,5 @@
 #include <cuda_runtime.h>
+#include <chrono>
 #include "common.h"
 #include "common.cuh"
 #include "benchmark.cuh"
@@ -56,10 +57,12 @@ __global__ void correlate_mult_base(
     est[row * width + col] *= sum;
 }
 
-void run_baseline(const Array2D& in, const Array2D& psf, const double* ref, int iters)
+double run_baseline(const Array2D& in, const Array2D& psf, const double* ref, int iters, bool bench_gpu)
 {
     const size_t n = in.pixels.size();
     const size_t k = psf.pixels.size();
+
+    auto start = std::chrono::steady_clock::now();
 
     size_t img_bytes = n * sizeof(float);
     size_t psf_bytes = k * sizeof(float);
@@ -90,32 +93,47 @@ void run_baseline(const Array2D& in, const Array2D& psf, const double* ref, int 
     CUDA_CHECK(cudaMemcpy(est_d, in_data_f.data(), img_bytes, cudaMemcpyHostToDevice));
     CUDA_CHECK(cudaMemcpy(psf_d, psf_data_f.data(), psf_bytes, cudaMemcpyHostToDevice));
 
-    BenchResult bench = benchmark_gpu(
-        [&] {
-            CUDA_CHECK(cudaMemcpy(est_d, obs_d, img_bytes, cudaMemcpyDeviceToDevice));
-        },
-        [&] {   // time the RL iteration loop
-            for (int i = 0; i < iters; ++i) {
-                forward_conv_divide_base<<<numBlocks, numThreadsPerBlock>>>
-                    (est_d, obs_d, psf_d, scratch_d, in.w, in.h, psf.w, psf.h);
-                CUDA_CHECK(cudaGetLastError());
-                correlate_mult_base<<<numBlocks, numThreadsPerBlock>>>
-                    (scratch_d, psf_d, est_d, in.w, in.h, psf.w, psf.h);
-                CUDA_CHECK(cudaGetLastError());
-            }
-        });
-    print_bench_result(bench, iters);
+    auto compute = [&] {
+        for (int i = 0; i < iters; ++i) {
+            forward_conv_divide_base<<<numBlocks, numThreadsPerBlock>>>
+                (est_d, obs_d, psf_d, scratch_d, in.w, in.h, psf.w, psf.h);
+            CUDA_CHECK(cudaGetLastError());
+            correlate_mult_base<<<numBlocks, numThreadsPerBlock>>>
+                (scratch_d, psf_d, est_d, in.w, in.h, psf.w, psf.h);
+            CUDA_CHECK(cudaGetLastError());
+        }
+    };
+
+    if (bench_gpu) {
+        BenchResult bench = benchmark_gpu(
+            [&] {
+                CUDA_CHECK(cudaMemcpy(est_d, obs_d, img_bytes, cudaMemcpyDeviceToDevice));
+            },
+            [&] {   // time the RL iteration loop
+                compute();
+            });
+        print_bench_result(bench, iters);
+    } else {
+        compute();
+    }
 
     CUDA_CHECK(cudaDeviceSynchronize());
     CUDA_CHECK(cudaMemcpy(got.data(), est_d, img_bytes, cudaMemcpyDeviceToHost));
+
+    CUDA_CHECK(cudaFree(obs_d)); 
+    CUDA_CHECK(cudaFree(est_d)); 
+    CUDA_CHECK(cudaFree(psf_d)); 
+    CUDA_CHECK(cudaFree(scratch_d)); 
+
+    auto end = std::chrono::steady_clock::now();
+
+    double elapsed_ms =
+        std::chrono::duration<double, std::milli>(end - start).count();
 
     double relerr = verify_rl(got.data(), ref, n);
 
     const char* result = relerr < MAX_TOL ? "PASSED" : "FAILED";
     printf("[DEBUG] VERIFY BASELINE %s | diff: %e, tol: %e\n", result, relerr, MAX_TOL);
 
-    CUDA_CHECK(cudaFree(obs_d)); 
-    CUDA_CHECK(cudaFree(est_d)); 
-    CUDA_CHECK(cudaFree(psf_d)); 
-    CUDA_CHECK(cudaFree(scratch_d)); 
+    return elapsed_ms;
 }
