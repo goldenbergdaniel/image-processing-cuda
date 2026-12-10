@@ -1,5 +1,25 @@
 # image-processing-cuda
 
+! Reproducibility
+
+Timing tests were conducted using these commands:
+
+```bash
+python gen_data.py data/nebula_01.jpg --kernel-size 15 --sigma 2.0
+```
+
+```bash
+make clean && make
+./test.sh nebula_01_blurred 100
+```
+
+which is equal to
+
+```bash
+make clean && make
+./rl_deconv data/nebula_01_blurred.pgm data/nebula_01_blurred.txt --iters 100
+```
+
 ## Data Generation
 
 ```bash
