@@ -213,7 +213,7 @@ void run_optimized(const Array2D& in, const Array2D& psf, const double* ref, int
     double relerr = verify_rl(got.data(), ref, n);
 
     const char* result = relerr < MAX_TOL ? "PASSED" : "FAILED";
-    printf("[DEBUG] VERIFY %s | diff: %e, tol: %e\n", result, relerr, MAX_TOL);
+    printf("[DEBUG] VERIFY OPTIMIZED %s | diff: %e, tol: %e\n", result, relerr, MAX_TOL);
 
     CUDA_CHECK(cudaFree(obs_d));
     CUDA_CHECK(cudaFree(est_d));

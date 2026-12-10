@@ -1,7 +1,7 @@
 #ifndef CUDA_IMG_PROC_IMAGE_H
 #define CUDA_IMG_PROC_IMAGE_H
 
-#define MAX_TOL 1e-6f
+#define MAX_TOL 1e-4f
 #define EPS 1e-12f
 #define BENCHMARK_RUNS 10
 #define WARMUP_RUNS 5

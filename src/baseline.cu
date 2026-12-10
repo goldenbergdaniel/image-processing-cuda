@@ -110,9 +110,9 @@ void run_baseline(const Array2D& in, const Array2D& psf, const double* ref, int 
 
     double relerr = verify_rl(got.data(), ref, n);
 
-    // const char* result = relerr < MAX_TOL ? "PASSED" : "FAILED";
-    // printf("[DEBUG] VERIFY %s | diff: %f, tol: %f\n", result, relerr, MAX_TOL);
-    //
+    const char* result = relerr < MAX_TOL ? "PASSED" : "FAILED";
+    printf("[DEBUG] VERIFY BASELINE %s | diff: %e, tol: %e\n", result, relerr, MAX_TOL);
+
     CUDA_CHECK(cudaFree(obs_d)); 
     CUDA_CHECK(cudaFree(est_d)); 
     CUDA_CHECK(cudaFree(psf_d)); 
