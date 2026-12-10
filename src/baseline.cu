@@ -1,6 +1,7 @@
 #include <cuda_runtime.h>
 #include "common.h"
 #include "common.cuh"
+#include "benchmark.cuh"
 
 __device__ float convolve_pixel_2d_base(
     const float* __restrict__ in,

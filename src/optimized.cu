@@ -3,6 +3,7 @@
 #include <vector>
 #include "common.h"
 #include "common.cuh"
+#include "benchmark.cuh"
 
 #define MAX_PSF_ELEMS 8192
 __constant__ float c_psf[MAX_PSF_ELEMS];

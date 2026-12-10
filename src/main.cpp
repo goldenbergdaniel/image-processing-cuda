@@ -1,67 +1,10 @@
-#include <algorithm>
 #include <cassert>
 #include <cstring>
 #include <filesystem>
 #include <stdio.h>
 #include <string>
 #include <vector>
-
-// NOTE(dg): Include everything and build as one unit to avoid linker issues
 #include "common.h"
-#include "common.cuh"
-
-
-template <typename ResetFn, typename RunFn>
-BenchResult benchmark_gpu(ResetFn reset, RunFn run_iters)
-{
-    static_assert(BENCHMARK_RUNS > 0);
-    static_assert(WARMUP_RUNS >= 0);
-
-    // Untimed warmup runs.
-    for (int r = 0; r < WARMUP_RUNS; ++r)
-    {
-        reset();
-        run_iters();
-        CUDA_CHECK(cudaDeviceSynchronize());
-    }
-
-    BenchResult result;
-    GpuTimer timer;
-
-    std::vector<float> timings;
-    timings.reserve(BENCHMARK_RUNS);
-
-    float total = 0.0f;
-
-    // Timed benchmark runs.
-    for (int r = 0; r < BENCHMARK_RUNS; ++r)
-    {
-        reset();
-
-        timer.start_timer();
-        run_iters();
-        float ms = timer.stop_timer();
-
-        timings.push_back(ms);
-        total += ms;
-    }
-
-    // Calculate statistics.
-    std::sort(timings.begin(), timings.end());
-
-    result.min_ms = timings.front();
-    result.max_ms = timings.back();
-    result.avg_ms = total / BENCHMARK_RUNS;
-
-    const size_t mid = timings.size() / 2;
-
-    if (timings.size() % 2 == 0)
-        result.median_ms = (timings[mid - 1] + timings[mid]) / 2.0f;
-    else
-        result.median_ms = timings[mid];
-
-    return result;
-}
 
 void print_bench_result(const BenchResult& res, int iters)
 {
@@ -79,14 +22,6 @@ void print_bench_result(const BenchResult& res, int iters)
     printf("  %-10s %11.4f %12.4f\n", "Median", res.median_ms, res.median_ms / iters);
     printf("=======================================\n\n");
 }
-
-#include "ref.cpp"
-#include "verify.cpp"
-#include "image.cpp"
-#include "baseline.cu"
-#include "optimized.cu"
-
-
 
 bool validate_psf(Array2D& psf, int width, int height)
 {

@@ -18,6 +18,14 @@ struct Array2D {
     std::vector<double> pixels;
 };
 
+struct BenchResult {
+    float min_ms = 0.0f;
+    float max_ms = 0.0f;
+    float avg_ms = 0.0f;
+    float median_ms = 0.0f;
+    bool passed = false;
+};
+
 void run_baseline(const Array2D& in, const Array2D& psf, const double* ref, int iters);
 void run_optimized(const Array2D& in, const Array2D& psf, const double* ref, int iters);
 
