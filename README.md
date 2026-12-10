@@ -51,7 +51,7 @@ $ ./rl_deconv <input.pgm> <kernel.txt> [--iters <n>] [--unit <ref.txt>]
 ```
 
 - `--iters <n>` — number of Richardson-Lucy iterations (default: `30`).
-- `--unit <ref.txt>` — verify the `double`-precision CPU output against a reference `.txt` array using relative L2 error (`MAX_TOL = 1e-4`). Note: `--iters <n>` must precede `--unit <ref.txt>`.
+- `--unit <ref.txt>` — verify the `double`-precision CPU output against a reference `.txt` array using relative L2 error (`MAX_TOL = 1e-5`). Note: `--iters <n>` must precede `--unit <ref.txt>`.
 
 The deconvolved 8-bit image is written to `data/<stem>_deconvolved.pgm` (currently disabled).
 

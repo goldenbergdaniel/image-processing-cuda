@@ -1,10 +1,10 @@
+#include <algorithm>
 #include <cassert>
 #include <cstring>
 #include <filesystem>
 #include <stdio.h>
 #include <string>
 #include <vector>
-#include <chrono>
 
 // NOTE(dg): Include everything and build as one unit to avoid linker issues
 #include "common.h"
@@ -13,7 +13,9 @@
 
 struct BenchResult {
     float min_ms = 0.0f;
+    float max_ms = 0.0f;
     float avg_ms = 0.0f;
+    float median_ms = 0.0f;
     bool passed = false;
 };
 
@@ -32,30 +34,72 @@ struct GpuTimer {
 };
 
 template <typename ResetFn, typename RunFn>
-BenchResult benchmark_gpu(ResetFn reset, RunFn run_iters) {
-    reset();
-    run_iters();
-    CUDA_CHECK(cudaDeviceSynchronize());
+BenchResult benchmark_gpu(ResetFn reset, RunFn run_iters)
+{
+    static_assert(BENCHMARK_RUNS > 0);
+    static_assert(WARMUP_RUNS >= 0);
+
+    // Untimed warmup runs.
+    for (int r = 0; r < WARMUP_RUNS; ++r)
+    {
+        reset();
+        run_iters();
+        CUDA_CHECK(cudaDeviceSynchronize());
+    }
 
     BenchResult result;
     GpuTimer timer;
+
+    std::vector<float> timings;
+    timings.reserve(BENCHMARK_RUNS);
+
     float total = 0.0f;
-    result.min_ms = 1e30f;
-    for (int r = 0; r < BENCHMARK_RUNS; ++r) {
+
+    // Timed benchmark runs.
+    for (int r = 0; r < BENCHMARK_RUNS; ++r)
+    {
         reset();
+
         timer.start_timer();
         run_iters();
         float ms = timer.stop_timer();
-        total += ms;
-        if (ms < result.min_ms) result.min_ms = ms;
 
+        timings.push_back(ms);
+        total += ms;
     }
+
+    // Calculate statistics.
+    std::sort(timings.begin(), timings.end());
+
+    result.min_ms = timings.front();
+    result.max_ms = timings.back();
     result.avg_ms = total / BENCHMARK_RUNS;
+
+    const size_t mid = timings.size() / 2;
+
+    if (timings.size() % 2 == 0)
+        result.median_ms = (timings[mid - 1] + timings[mid]) / 2.0f;
+    else
+        result.median_ms = timings[mid];
+
     return result;
 }
 
-void print_bench_result(BenchResult& res, int iters) {
-    printf("[DEBUG] BENCHMARK RESULT: %d iters, min: %f ms, avg: %f ms\n", iters, res.min_ms, res.avg_ms);
+void print_bench_result(const BenchResult& res, int iters)
+{
+    printf("\n");
+    printf("========== BENCHMARK RESULTS ==========\n");
+    printf("  RL iterations:    %d\n", iters);
+    printf("  Warmup runs:      %d\n", WARMUP_RUNS);
+    printf("  Benchmark runs:   %d\n", BENCHMARK_RUNS);
+    printf("---------------------------------------\n");
+    printf("  %-10s %11s %12s\n", "Metric", "Total (ms)", "Per iter (ms)");
+    printf("---------------------------------------\n");
+    printf("  %-10s %11.4f %12.4f\n", "Min", res.min_ms, res.min_ms / iters);
+    printf("  %-10s %11.4f %12.4f\n", "Max", res.max_ms, res.max_ms / iters);
+    printf("  %-10s %11.4f %12.4f\n", "Mean", res.avg_ms, res.avg_ms / iters);
+    printf("  %-10s %11.4f %12.4f\n", "Median", res.median_ms, res.median_ms / iters);
+    printf("=======================================\n\n");
 }
 
 #include "ref.cpp"
@@ -63,13 +107,6 @@ void print_bench_result(BenchResult& res, int iters) {
 #include "image.cpp"
 #include "baseline.cu"
 #include "optimized.cu"
-
-
-
-
-
-
-
 
 
 

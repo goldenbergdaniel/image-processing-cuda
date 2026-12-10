@@ -116,20 +116,20 @@ void run_optimized(const Array2D& in, const Array2D& psf, const double* ref, int
 
     if (in.w <= 0 || in.h <= 0 || psf.w <= 0 || psf.h <= 0)
     {
-        printf("[ERROR]: Image and PSF dimensions must be positive!\n");
+        printf("[ERROR] Image and PSF dimensions must be positive!\n");
         return;
     }
 
     if (k > MAX_PSF_ELEMS)
     {
-        printf("[ERROR]: PSF too large for constant memory!\n");
+        printf("[ERROR] PSF too large for constant memory!\n");
         return;
     }
 
     // remap_reflect() only supports a single reflection per side.
     if (psf.w / 2 > in.w || psf.h / 2 > in.h)
     {
-        printf("[ERROR]: PSF radius exceeds the image dimensions!\n");
+        printf("[ERROR] PSF radius exceeds the image dimensions!\n");
         return;
     }
 
@@ -213,7 +213,7 @@ void run_optimized(const Array2D& in, const Array2D& psf, const double* ref, int
     double relerr = verify_rl(got.data(), ref, n);
 
     const char* result = relerr < MAX_TOL ? "PASSED" : "FAILED";
-    printf("[DEBUG] VERIFY %s | diff: %f, tol: %f\n", result, relerr, MAX_TOL);
+    printf("[DEBUG] VERIFY %s | diff: %e, tol: %e\n", result, relerr, MAX_TOL);
 
     CUDA_CHECK(cudaFree(obs_d));
     CUDA_CHECK(cudaFree(est_d));

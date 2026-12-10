@@ -35,7 +35,7 @@ __global__ void forward_conv_divide_base(
     int row = blockDim.y * blockIdx.y + threadIdx.y;
     int col = blockDim.x * blockIdx.x + threadIdx.x;
     if (row >= height || col >= width) return;
-    
+
     float sum = convolve_pixel_2d_base(est, psf, col, row, width, height, k_width, k_height);
     int i = row * width + col;
     ratio[i] = obs[i] / (sum + EPS);
@@ -50,7 +50,7 @@ __global__ void correlate_mult_base(
     int row = blockDim.y * blockIdx.y + threadIdx.y;
     int col = blockDim.x * blockIdx.x + threadIdx.x;
     if (row >= height || col >= width) return;
-    
+
     float sum = convolve_pixel_2d_base(ratio, psf_flipped, col, row, width, height, k_width, k_height);
     est[row * width + col] *= sum;
 }
@@ -89,30 +89,30 @@ void run_baseline(const Array2D& in, const Array2D& psf, const double* ref, int 
     CUDA_CHECK(cudaMemcpy(est_d, in_data_f.data(), img_bytes, cudaMemcpyHostToDevice));
     CUDA_CHECK(cudaMemcpy(psf_d, psf_data_f.data(), psf_bytes, cudaMemcpyHostToDevice));
 
-     BenchResult bench = benchmark_gpu(
-      [&] {
-          CUDA_CHECK(cudaMemcpy(est_d, obs_d, img_bytes, cudaMemcpyDeviceToDevice));
-      },
-      [&] {   // time the RL iteration loop
-          for (int i = 0; i < iters; ++i) {
-              forward_conv_divide_base<<<numBlocks, numThreadsPerBlock>>>
-                  (est_d, obs_d, psf_d, scratch_d, in.w, in.h, psf.w, psf.h);
-              CUDA_CHECK(cudaGetLastError());
-              correlate_mult_base<<<numBlocks, numThreadsPerBlock>>>
-                  (scratch_d, psf_d, est_d, in.w, in.h, psf.w, psf.h);
-              CUDA_CHECK(cudaGetLastError());
-          }
-      });
-  print_bench_result(bench, iters);
+    BenchResult bench = benchmark_gpu(
+        [&] {
+            CUDA_CHECK(cudaMemcpy(est_d, obs_d, img_bytes, cudaMemcpyDeviceToDevice));
+        },
+        [&] {   // time the RL iteration loop
+            for (int i = 0; i < iters; ++i) {
+                forward_conv_divide_base<<<numBlocks, numThreadsPerBlock>>>
+                    (est_d, obs_d, psf_d, scratch_d, in.w, in.h, psf.w, psf.h);
+                CUDA_CHECK(cudaGetLastError());
+                correlate_mult_base<<<numBlocks, numThreadsPerBlock>>>
+                    (scratch_d, psf_d, est_d, in.w, in.h, psf.w, psf.h);
+                CUDA_CHECK(cudaGetLastError());
+            }
+        });
+    print_bench_result(bench, iters);
 
     CUDA_CHECK(cudaDeviceSynchronize());
     CUDA_CHECK(cudaMemcpy(got.data(), est_d, img_bytes, cudaMemcpyDeviceToHost));
 
     double relerr = verify_rl(got.data(), ref, n);
 
-    const char* result = relerr < MAX_TOL ? "PASSED" : "FAILED";
-    printf("[DEBUG] VERIFY %s | diff: %f, tol: %f\n", result, relerr, MAX_TOL);
-
+    // const char* result = relerr < MAX_TOL ? "PASSED" : "FAILED";
+    // printf("[DEBUG] VERIFY %s | diff: %f, tol: %f\n", result, relerr, MAX_TOL);
+    //
     CUDA_CHECK(cudaFree(obs_d)); 
     CUDA_CHECK(cudaFree(est_d)); 
     CUDA_CHECK(cudaFree(psf_d)); 

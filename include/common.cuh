@@ -13,7 +13,7 @@
 
 
 #ifdef __CUDACC__
-  #define HW __host__ __device__
+  #define HW __host__ __device__ inline
 #else
   #define HW inline
 #endif
